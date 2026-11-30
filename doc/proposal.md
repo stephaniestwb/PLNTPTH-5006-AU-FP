@@ -2,11 +2,11 @@
 
 ## 1. Project description
 
-For my final porject, I plan to develop a reproducible worflow to analyze host gene expression during respiratory viral infections. I will use the publicly available dataset GSE117827 from the NCBI Gene Expression Omnibus (GEO).
+For my final project, I plan to develop a reproducible worflow to analyze host gene expression during respiratory viral infections. I will use the publicly available dataset GSE117827 from the NCBI Gene Expression Omnibus (GEO).
 
 The dataset contains 50 human microarray samples collected from 26 children, including nasal and blood samples. The children were classified into four groups: respiratory syncytial virus (RSV) infection, symptomatic picornavirus infection, asymptomatic picornavirus infection and virus-negative controls. Gene expression was measured using the Affymetrix Human Clariom D microarray platform. The raw data are available as CEL files, with a total supplementary archive size of approximately 1.2 GB.
 
-I plan to focus mainly on the nasal samples and ocmpare gene expression between children with symptomatic respiratory viral infection and virus-negative controls.
+I plan to focus mainly on the nasal samples and compare gene expression between children with symptomatic respiratory viral infection and virus-negative controls.
 
 The expected outputs include quality-control summaries, normalized gene expression data, tables of differentially expressed genes and visualizations such as PCA plots, volcano plots and heatmaps. I will document the workflow so that the analysis can be reproduced on OSC.
 
