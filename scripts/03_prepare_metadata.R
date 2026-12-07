@@ -33,8 +33,7 @@ metadata_list <- lapply(seq_along(sample_start), function(i) {
     record,
     value = TRUE
   )
-
-  
+ 
 get_characteristic <- function(field) {
   line <- grep(
     paste0("= ", field, ": "),
@@ -47,7 +46,6 @@ get_characteristic <- function(field) {
   }
   sub(".*: ", "", line[1])
 }
-
 
   data.frame(
     geo_accession = get_field(record, "!Sample_geo_accession"),
@@ -81,7 +79,6 @@ write.csv(
 # Keep only nasal samples
 nasal_metadata <- subset(metadata, specimen == "nasal")
 
-
 # Classify nasal samples into infection groups
 nasal_metadata$infection_group <- NA_character_
 
@@ -103,7 +100,6 @@ nasal_metadata$infection_group[
   nasal_metadata$infection == "none"
 ] <- "Virus_negative"
 
-
 # Save nasal samples metadata
 write.csv(
   nasal_metadata,
@@ -118,7 +114,6 @@ cat("Blood samples:", sum(metadata$specimen == "blood"), "\n")
 
 print(table(nasal_metadata$infection, nasal_metadata$symptomatic))
 print(table(nasal_metadata$infection_group))
-
 
 # Create a summary of nasal samples by infection group
 group_summary <- as.data.frame(
