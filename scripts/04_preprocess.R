@@ -1,5 +1,3 @@
-# Preprocess microarray nasal data
-
 library(oligo)
 library(pd.clariom.d.human)
 

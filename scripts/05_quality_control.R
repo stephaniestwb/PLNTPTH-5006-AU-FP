@@ -1,5 +1,3 @@
-# Quality control of normalized nasal microarray data
-
 library(oligo)
 library(ggplot2)
 
