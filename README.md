@@ -305,3 +305,7 @@ Additional information is available in the `doc/` directory:
 - [Analysis protocol](doc/protocol.md)
 
 The final Quarto report is available at [`scripts/09_report.html`](scripts/09_report.html).
+
+## AI Use Statement
+
+No AI was used for the completion of this project. All analyses, code, and documentation were developed by the author without the assistance of AI tools.
