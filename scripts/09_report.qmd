@@ -1,0 +1,166 @@
+---
+title: "Microarray Analysis of Host Gene Expression During Respiratory Viral Infections"
+author: "Stephanie Stamp Wberth"
+date: 2026-12-13
+format:
+  html:
+    embed-resources: true
+    self-contained: true
+    toc: true
+    toc-depth: 2
+    code-fold: show
+execute:
+  warning: false
+  message: false
+---
+
+# Introduction
+
+The goal of this project was to learn how to develop a reproducible bioinformatics workflow for microarray gene expression data. As a biological application, I examined whether nasal host gene expression profiles differ between children with respiratory viral infections and virus-negative controls.
+
+I used publicly available [GEO dataset GSE117827](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE117827), measured using Affymetrix Human Clariom D microarrays. The full dataset contains 50 samples (26 nasal and 24 blood) from 26 children. I focused on the 26 nasal samples to avoid combining different specimen types.
+
+The two primary comparisons were **RSV versus virus-negative controls** and **symptomatic picornavirus versus virus-negative controls**.
+
+# Setup
+
+## Load the R packages
+
+```{r}
+#| label: setup
+
+library(ggplot2)
+library(knitr)
+```
+
+## Set input file paths
+
+The raw data were downloaded and extracted on OSC using Bash scripts submitted through Slurm. RMA normalization, PCA and differential expression were performed in separate R scripts. This Quarto report reads their saved outputs.
+
+```{r}
+# Input data and results are relative to the FP project directory
+metadata_file <- "data/metadata/GSE117827_nasal_samples.csv"
+rsv_file <- "results/differential_expression/RSV_vs_control.csv"
+picornavirus_file <- "results/differential_expression/Picornavirus_vs_control.csv"
+figures_dir <- "results/figures"
+```
+
+# Sample metadata
+
+## Read and inspect the metadata
+
+The GEO SOFT metadata were parsed by `scripts/03_prepare_metadata.R`. Each nasal sample was assigned to one of four infection groups.
+
+```{r}
+metadata <- read.csv(metadata_file)
+stopifnot(nrow(metadata) == 26, !anyNA(metadata$infection_group))
+head(metadata[, c("geo_accession", "infection_group")])
+```
+
+## Sample counts by infection group
+
+```{r}
+#| label: tbl-groups
+#| tbl-cap: "Distribution of nasal samples by infection group."
+group_summary <- as.data.frame(table(metadata$infection_group))
+colnames(group_summary) <- c("Infection_group", "Samples")
+knitr::kable(group_summary)
+```
+
+The infection groups included 6 RSV samples, 9 symptomatic picornavirus samples, 5 asymptomatic picornavirus samples, and 6 virus-negative controls. The asymptomatic group was retained for exploratory plots, but not used as a primary contrast.
+
+# Microarray preprocessing and quality control
+
+The 26 nasal CEL files were imported using the Bioconductor package `oligo` and the Clariom D platform-design package `pd.clariom.d.human`. Robust Multi-array Average (RMA) preprocessing involved background correction, quantile normalization, and summarization. The resulting matrix had **138,745 expression features and 26 samples**. These features are not necessarily unique genes.
+
+## Normalized expression distributions
+
+![Distribution of RMA-normalized log2 expression values across the 26 nasal microarrays.](../results/figures/normalized_expression_boxplot.png){#fig-boxplot width="100%"}
+
+The samples had similar medians and interquartile ranges after normalization. Because quantile normalization itself makes the distributions comparable, this figure **does not prove that all arrays are free of technical problems**.
+
+# Principal component analysis
+
+PCA was performed on the normalized expression matrix using `prcomp()` after centering features, without scaling each feature to unit variance. Each point represents one nasal sample.
+
+![Principal component analysis of RMA-normalized nasal microarray expression values, colored by infection group.](../results/figures/nasal_pca.png){#fig-pca width="100%"}
+
+PC1 explained **24.6%** and PC2 explained **10.7%** of total expression variation, for a combined **35.3%**. Infection groups overlapped in this two-dimensional projection. PCA is exploratory; these percentages describe overall variation, not the proportion caused by infection.
+
+# Differential expression analysis
+
+The separate `scripts/06_differential_expression.R` script used `limma` to fit linear models with infection group as the predictor and applied empirical Bayes moderation. P-values were adjusted using the Benjamini–Hochberg method. Features with adjusted *p* \< 0.05 were classified as significant. The model did not adjust for age, sex, or potential technical effects.
+
+## Read the differential expression results
+
+```{r}
+rsv_results <- read.csv(rsv_file)
+picornavirus_results <- read.csv(picornavirus_file)
+
+# Check expected columns
+stopifnot(all(c("logFC", "adj.P.Val") %in% colnames(rsv_results)))
+stopifnot(all(c("logFC", "adj.P.Val") %in% colnames(picornavirus_results)))
+```
+
+## Summary of significant features
+
+```{r}
+#| label: tbl-de
+#| tbl-cap: "Expression features classified using Benjamini–Hochberg adjusted p-values < 0.05."
+count_features <- function(x) {
+  c(
+    Upregulated = sum(x$adj.P.Val < 0.05 & x$logFC > 0, na.rm = TRUE),
+    Downregulated = sum(x$adj.P.Val < 0.05 & x$logFC < 0, na.rm = TRUE),
+    Not_significant = sum(x$adj.P.Val >= 0.05, na.rm = TRUE)
+  )
+}
+
+de_summary <- data.frame(
+  Comparison = c("RSV vs. control", "Symptomatic picornavirus vs. control"),
+  rbind(count_features(rsv_results), count_features(picornavirus_results)),
+  row.names = NULL,
+  check.names = FALSE
+)
+knitr::kable(de_summary)
+```
+
+At an FDR threshold of 0.05, RSV versus controls had **2,671 significant features** (409 upregulated and 2,262 downregulated). Symptomatic picornavirus versus controls had **1,807 significant features** (110 upregulated and 1,697 downregulated). These are **feature counts rather than annotated unique-gene counts**.
+
+## Volcano plots
+
+The x-axis shows log2 fold change (infected relative to virus-negative); the y-axis shows the negative log10 adjusted p-value. Blue features had lower expression in the infection group, red features had higher expression, and gray features did not meet the adjusted p-value cutoff.
+
+![Volcano plot for RSV versus virus-negative controls.](../results/figures/volcano_RSV.png){#fig-rsv width="100%"}
+
+![Volcano plot for symptomatic picornavirus versus virus-negative controls.](../results/figures/volcano_picornavirus.png){#fig-picornavirus width="100%"}
+
+Both comparisons had more significant features with negative than positive log2 fold changes. Because sample sizes differ and the model is unadjusted, the counts should not be interpreted as direct measures of viral effect strength.
+
+# Heatmap of top expression features
+
+The heatmap uses the union of the 25 features with the smallest adjusted p-values from each of the two comparisons. Duplicate feature IDs were retained only once. RMA-normalized values were standardized within each feature to row-wise z-scores, and samples and features were hierarchically clustered. All 26 samples were plotted.
+
+![Heatmap of top selected expression features across 26 nasal samples, with row-wise z-scores and infection-group annotation.](../results/figures/heatmap_top_features.png){#fig-heatmap width="100%"}
+
+Many virus-negative controls cluster together with relatively high expression of the selected features, whereas infected samples are more dispersed. Because features were selected specifically for group differences, clustering should be interpreted cautiously.
+
+# Discussion and limitations
+
+The workflow identified numerous significant microarray expression features in both infection comparisons. Across the selected features, downregulated measurements were more common than upregulated ones. The PCA showed substantial overlap between infection groups, indicating that the largest axes of variation do not cleanly correspond to the four infection categories.
+
+The analysis has important limitations. The groups are small (RSV 6, symptomatic picornavirus 9, virus-negative 6), and the model does not adjust for age, sex, or other possible confounders. The picornavirus group combines several virus types. In addition, the platform feature identifiers have not yet been converted into a vetted set of unique genes. Consequently, no specific gene-level mechanisms or causal conclusions are claimed here.
+
+# Conclusion
+
+This course project established a reproducible sequence of data retrieval, CEL extraction, sample classification, RMA normalization, QC, PCA, differential expression analysis, and visualization. The primary goal was to learn and document a complete microarray analysis workflow using Bash, Slurm, R, Bioconductor, and Quarto.
+
+# Reproducibility
+
+Scripts are available in the [GitHub project repository](https://github.com/stephaniestwb/PLNTPTH-5006-AU-FP). The project protocol describes the required execution order. Large GEO data and generated results are excluded from Git; they must be recreated with the scripts before rendering this report.
+
+## R session information
+
+```{r}
+#| label: session-info
+sessionInfo()
+```
