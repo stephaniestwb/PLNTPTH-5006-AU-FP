@@ -70,13 +70,13 @@ rownames(annotation_col) <- colnames(heatmap_matrix_scaled)
 dir.create("results/figures", recursive = TRUE, showWarnings = FALSE)
 
 # Save heatmap
-png(
+# Save heatmap using ragg
+ragg::agg_png(
   filename = "results/figures/heatmap_top_features.png",
   width = 1800,
   height = 1400,
   res = 200
-  )
-
+)
 
 pheatmap(
   heatmap_matrix_scaled,
